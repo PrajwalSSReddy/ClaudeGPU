@@ -1,6 +1,7 @@
 """
 Main execution script for Quantum-Enhanced Support Vector Machine
 Matching conference paper methodology with rigorous statistical validation.
+Updated with fallback to synthetic data if Yahoo Finance fails.
 """
 import sys
 import os
@@ -23,11 +24,35 @@ def main():
     # 1. Load and Prepare Data
     print("\n📊 Loading Financial Data...")
     loader = DataLoader()
+    
+    # Try to fetch real data, fallback to synthetic if fails
     try:
         df = loader.fetch_data()
+    except ValueError as e:
+        print(f"\n⚠️  Real data fetch failed: {e}")
+        user_input = input("\nGenerate synthetic data for testing? (y/n): ").strip().lower()
+        
+        if user_input == 'y':
+            df = loader.generate_synthetic_data(n_samples=2000)
+        else:
+            print("\n❌ Cannot proceed without data. Exiting.")
+            print("\nTroubleshooting tips:")
+            print("1. Check internet: ping -c 3 google.com")
+            print("2. Update yfinance: pip install --upgrade yfinance")
+            print("3. Try again later (Yahoo Finance may be temporarily down)")
+            print("4. Or run with synthetic data: answer 'y' when prompted")
+            return
+    except Exception as e:
+        print(f"❌ Unexpected error in data loading: {e}")
+        import traceback
+        traceback.print_exc()
+        return
+    
+    # Prepare data
+    try:
         X, y = loader.prepare_data(df)
     except Exception as e:
-        print(f"❌ Error in data loading: {e}")
+        print(f"❌ Error in data preparation: {e}")
         import traceback
         traceback.print_exc()
         return
@@ -63,14 +88,21 @@ def main():
     
     # 3. Comprehensive Statistical Evaluation
     # Matching paper: 10 independent runs, stratified 5-fold CV, 95% CI
+    print(f"\n⏱️  This will take approximately 30-90 minutes (CPU) or 15-45 minutes (GPU)")
+    user_continue = input("Continue? (y/n): ").strip().lower()
+    
+    if user_continue != 'y':
+        print("Exiting. You can modify n_runs and n_folds in main.py for faster testing.")
+        return
+    
     start_time = time.time()
     
     try:
         results = evaluate_with_cv(
             X, y,
             qsvm_template,
-            n_runs=10,  # Paper: 10 independent runs
-            n_folds=5,  # Paper: stratified 5-fold CV
+            n_runs=10,  # Paper: 10 independent runs (reduce to 3 for testing)
+            n_folds=5,  # Paper: stratified 5-fold CV (reduce to 3 for testing)
             random_seed=42  # Paper: fixed random seed 42
         )
         
